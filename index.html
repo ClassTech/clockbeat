@@ -1,0 +1,149 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<title>Clock beat</title>
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<link rel="manifest" href="manifest.json"><link rel="apple-touch-icon" href="icons/icon-180.png"><link rel="icon" href="icons/icon-192.png">
+<meta name="theme-color" content="#16294d"><meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Clock beat"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<style>
+:root{color-scheme:dark;--steel:#16294d;--night:#0c1830;--field:#22427c;--brass:#e3b94f}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%;touch-action:none}
+body{margin:0;background:var(--night);color:#fff;font:16px/1.4 "Avenir Next","Helvetica Neue",Arial,sans-serif;display:flex;flex-direction:column;overflow:hidden;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
+main{flex:1;background:var(--field);transition:background .4s;display:flex;flex-direction:column;align-items:center;justify-content:space-evenly;text-align:center;padding:calc(10px + env(safe-area-inset-top,0px)) 16px 10px}
+main.good{background:#0d6b3f}main.near{background:#8a5a00}main.bad{background:#a3201f}
+h1{margin:0;font-size:clamp(38px,12vw,68px);line-height:1.05;font-weight:700}
+#split{font-size:clamp(30px,9vw,52px);font-weight:600;line-height:1.1;font-variant-numeric:tabular-nums;margin:0;min-height:1.1em}
+#advice{margin:0;max-width:34ch;font-size:17px;min-height:4.2em}
+#scale{width:min(100%,460px);max-height:32vh}
+#scale text{fill:#fff;font:600 15px "Avenir Next",Arial,sans-serif;text-anchor:middle}
+#needle{transition:transform .35s ease-out;transform-origin:200px 20px}
+#meter{width:min(100%,460px);height:6px;border-radius:3px;background:#0004;overflow:hidden}
+#meter i{display:block;height:100%;background:#fff;transform-origin:0 0;transform:scaleX(0)}
+#trace{height:clamp(70px,14vh,130px);width:100%;display:block;background:var(--night)}
+dl{margin:0;padding:8px 16px;background:var(--steel);display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+dl div{display:flex;flex-direction:column-reverse;justify-content:flex-end}
+dt{font-size:13px;line-height:1.25;color:#d5def0}dd{margin:0;font-size:24px;font-weight:700;line-height:1.2;font-variant-numeric:tabular-nums}
+nav{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;padding:8px 16px calc(12px + env(safe-area-inset-bottom,0px));background:var(--steel)}
+button{font:600 16px/1.2 "Avenir Next",Arial,sans-serif;min-height:52px;padding:6px 8px;border:0;border-radius:10px;background:#fff;color:#16294d;cursor:pointer;touch-action:none}
+button:disabled{opacity:.4}button:focus-visible,input:focus-visible{outline:3px solid var(--brass);outline-offset:2px}
+#go{background:var(--brass);color:#231a00}
+dialog{border:0;border-radius:18px;padding:22px;width:min(440px,calc(100vw - 32px));max-height:86vh;overflow:auto;background:#fff;color:#16181c;color-scheme:light}
+dialog,dialog *{touch-action:pan-y}dialog::backdrop{background:#000a}
+dialog h2{margin:0 0 8px;font-size:26px;line-height:1.1}dialog p{margin:0 0 12px}
+label{font-weight:600;display:block}input{font:600 24px/1 inherit;font-size:24px;width:100%;padding:10px;margin:4px 0 12px;border:1.5px solid #75809a;border-radius:10px;-webkit-user-select:text;user-select:text}
+.row{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px}dialog button{background:#e4e9f3}dialog .main{background:#16294d;color:#fff}
+#version{font-size:14px;margin:0}
+@media(max-height:560px){#advice{min-height:0}#scale{max-height:24vh}}
+@media(prefers-reduced-motion:reduce){#needle,main{transition:none}}
+</style></head><body>
+<main id="field"><h1 id="word" role="status">Clock beat</h1>
+<svg id="scale" viewBox="0 0 400 190" aria-hidden="true"><g id="ticks" stroke="#fff"></g>
+<text id="l" x="34" y="178">tick</text><text id="r" x="366" y="178">tock</text>
+<g id="needle"><path d="M200 20V138" stroke="#e3b94f" stroke-width="4"/><circle cx="200" cy="146" r="14" fill="#e3b94f"/><circle cx="200" cy="20" r="5" fill="#fff"/></g></svg>
+<p id="split"></p><p id="advice">Rest the phone against the clock's case, microphone end closest, then press Listen.</p>
+<div id="meter" aria-hidden="true"><i></i></div></main>
+<canvas id="trace" aria-label="Recent beats. Two level lines that meet mean the clock is in beat."></canvas>
+<dl><div><dt>beats an hour</dt><dd id="bph">–</dd></div><div><dt id="dayl">seconds a day</dt><dd id="day">–</dd></div><div><dt>tick and tock differ, ms</dt><dd id="ms">–</dd></div></dl>
+<nav><button id="go">Listen</button><button id="left" disabled>Far left now</button><button id="rate">Rate</button></nav>
+<dialog id="dlg"><h2>Expected rate</h2><p>Enter the beats an hour this clock should make. The app then shows how fast or slow it runs, and picks out faint ticks more easily. Leave it empty to let the app work it out.</p>
+<label for="want">Beats an hour</label><input id="want" type="text" inputmode="decimal" autocomplete="off" placeholder="Work it out">
+<div class="row"><button data-v="3600">3600</button><button data-v="7200">7200</button><button data-v="18000">18000</button><button data-v="">Clear</button></div>
+<div class="row"><button id="ok" class="main">Done</button></div>
+<p>The seconds a day come from the phone's own clock, which can itself be a few seconds a day out. Let it listen for several minutes for the best figure.</p>
+<p>Sound is measured on this phone and never recorded or sent.</p><p id="version"></p></dialog>
+<script src="engine.js"></script>
+<script>
+{
+const VERSION='clockbeat-1';   /* same as in sw.js */
+const $=i=>document.getElementById(i),field=$('field'),cv=$('trace');
+let ctx=null,stream=null,node=null,beat=null,timer=0,lock=null,early=Infinity,last=null,starting=false,steady=0;
+let target=0;try{target=+localStorage.getItem('clockbeat.rate')||0}catch(e){}
+
+$('ticks').innerHTML=[...Array(21)].map((_,i)=>{const a=(i-10)*5*Math.PI/180,big=i%5===0,r=big?122:130;
+ return `<path d="M${200-Math.sin(a)*r} ${20+Math.cos(a)*r}L${200-Math.sin(a)*140} ${20+Math.cos(a)*140}" stroke-width="${i===10?5:big?3:1.500}"/>`}).join('');
+
+function show(state,word,advice){field.className=state;if($('word').textContent!==word)$('word').textContent=word;if($('advice').textContent!==advice)$('advice').textContent=advice}
+function blank(){$('split').textContent='';$('bph').textContent=$('day').textContent=$('ms').textContent='–';$('needle').style.transform='';$('left').disabled=true;last=null}
+const rateLabel=()=>{$('rate').textContent=target?`Rate ${target}`:'Rate';$('dayl').textContent=target?'seconds a day':'seconds a day (set rate)'};
+
+async function start(){
+ if(starting)return;starting=true;$('go').disabled=true;
+ try{
+  ctx=new (window.AudioContext||window.webkitAudioContext)();ctx.resume();
+  if(!navigator.mediaDevices||!ctx.audioWorklet)throw {name:'Old'};
+  /* phone-call clean-up would erase the ticks */
+  stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:false,channelCount:1}});
+  await ctx.audioWorklet.addModule('worklet.js');await ctx.resume();
+  node=new AudioWorkletNode(ctx,'loudness');const mute=ctx.createGain();mute.gain.value=0;
+  ctx.createMediaStreamSource(stream).connect(node);node.connect(mute).connect(ctx.destination);
+  beat=null;early=Infinity;steady=0;
+  node.port.onmessage=e=>{
+   if(e.data.rate){beat=new Clock.Beat(e.data.rate);return}if(!beat)return;
+   beat.push(e.data);early=Math.min(early,performance.now()/1000-beat.count/beat.fr);
+   const m=Math.max(...e.data);$('meter').firstElementChild.style.transform=`scaleX(${Math.max(0,Math.min(1,(Math.log10(m+1e-7)+5)/4.500))})`;
+  };
+  stream.getAudioTracks()[0].onended=()=>stop('The microphone was taken by something else. Press Listen to go on.');
+  timer=setInterval(look,400);$('go').textContent='Stop';show('','Listening','Finding the beat. This takes a few seconds.');
+  if(navigator.wakeLock)navigator.wakeLock.request('screen').then(w=>{if(ctx)lock=w;else w.release()}).catch(()=>{});
+ }catch(e){
+  stop(e.name==='NotAllowedError'?'The microphone is blocked. Allow it for this app in the iPhone\'s Settings, or close the app, reopen it and press Allow.':e.name==='NotFoundError'?'No microphone was found.':e.name==='Old'?'This phone\'s software is too old for this app.':'The microphone could not be started. Press Listen to try again.');
+ }
+ starting=false;$('go').disabled=false;
+}
+function stop(why){
+ clearInterval(timer);if(stream)stream.getTracks().forEach(t=>{t.onended=null;t.stop()});if(ctx)ctx.close().catch(()=>{});if(lock)lock.release().catch(()=>{});
+ ctx=stream=node=lock=null;$('go').textContent='Listen';$('left').disabled=true;$('meter').firstElementChild.style.transform='scaleX(0)';
+ if(why||!last){blank();show('','Stopped',why||'Press Listen to start again.')}else $('advice').textContent='Stopped. This is the last reading.';
+}
+function look(){
+ if(!beat)return;const r=beat.analyse(target);
+ if(r.state!=='locked'){
+  steady++;if(last&&steady<5)return;   /* ride over a cough or a knock */
+  blank();draw();
+  return show('','Listening',beat.count<beat.fr*8?'Finding the beat. This takes a few seconds.':r.level<4?'Too quiet to hear a beat. Press the phone against the case, microphone end closest.':'No steady beat yet. Try another spot on the case, a quieter room, or enter the expected rate.');
+ }
+ steady=0;last=r;const known=r.leftShare!==undefined,s=known?r.leftShare:r.split,off=Math.abs(s-.5)*100,pct=x=>(x*100).toFixed(1);
+ const long=s>.5?'left':'right',word=off<=1?'In beat':off<=3?'Slightly out':'Out of beat';
+ show(off<=1?'good':off<=3?'near':'bad',word,off<=1?'Tick and tock are evenly spaced.':known?`The swing to the ${long} takes longer. Raise the ${long} side of the case a little, or bend the crutch slightly to the ${long}.`:'To learn which side is long, press Far left now at the moment the pendulum is farthest left.');
+ $('split').textContent=(known?`${pct(s)} left, ${pct(1-s)} right`:`${pct(s)} / ${pct(1-s)}`);
+ $('l').textContent=known?'left':'tick';$('r').textContent=known?'right':'tock';
+ $('needle').style.transform=`rotate(${Math.max(-10,Math.min(10,(s-.5)*100))*5}deg)`;
+ $('bph').textContent=r.bph.toFixed(r.over>20?1:0);$('ms').textContent=r.diff<10?r.diff.toFixed(1):r.diff.toFixed(0);
+ if(target){const d=(r.bph/target-1)*86400;$('day').textContent=r.over<15?'…':(d>0?'+':d<0?'−':'')+Math.abs(d).toFixed(0)}else $('day').textContent='–';
+ $('left').disabled=false;draw();
+}
+/* each beat's distance from perfectly even spacing: two lines that meet mean in beat */
+function draw(){
+ const w=cv.clientWidth,h=cv.clientHeight,k=Math.min(3,devicePixelRatio||1);if(cv.width!==w*k||cv.height!==h*k){cv.width=w*k;cv.height=h*k}
+ const g=cv.getContext('2d');g.setTransform(k,0,0,k,0,0);g.clearRect(0,0,w,h);g.strokeStyle='#ffffff40';g.beginPath();g.moveTo(0,h/2);g.lineTo(w,h/2);g.stroke();
+ if(!beat||beat.beats.length<6)return;const n=Math.floor(w/7),L=beat.beats.slice(-n);
+ const F=beat.line(L);if(!F)return;const f=F.k,mid=(F.at({side:0,j:0})+F.at({side:1,j:0}))/2;   /* halfway between the tick line and the tock line */
+ L.forEach((q,i)=>{const e=(q.t-mid-f*q.j)/f,y=h/2-Math.max(-1,Math.min(1,e/.12))*(h/2-6);g.fillStyle=q.side?'#e3b94f':'#fff';g.beginPath();g.arc(w-(L.length-i)*7+2,y,2.800,0,7);g.fill()});
+}
+$('go').onclick=()=>ctx?stop():start();
+$('left').addEventListener('pointerdown',()=>{if(beat&&ctx&&beat.markLeft((performance.now()/1000-early)*beat.fr))look()});
+$('left').addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();if(beat&&ctx&&beat.markLeft((performance.now()/1000-early)*beat.fr))look()}});
+$('rate').onclick=()=>{$('want').value=target||'';$('dlg').showModal();$('dlg').scrollTop=0;document.activeElement.blur()};
+document.querySelectorAll('[data-v]').forEach(b=>b.onclick=()=>$('want').value=b.dataset.v);
+$('ok').onclick=()=>{
+ const v=parseFloat($('want').value.replace(',','.'));const n=v>=1750&&v<=22000?v:0;
+ if($('want').value.trim()&&!n){$('want').value='';$('want').placeholder='Between 1750 and 22000';return}
+ if(n!==target&&beat)beat.reset();target=n;try{localStorage.setItem('clockbeat.rate',n)}catch(e){}rateLabel();$('dlg').close();
+};
+document.addEventListener('visibilitychange',()=>{if(document.hidden&&ctx)stop('Stopped while the app was out of sight. Press Listen to go on.')});
+new ResizeObserver(draw).observe(cv);rateLabel();$('version').textContent='Version '+VERSION.split('-')[1];
+
+/* no page zoom */
+['gesturestart','gesturechange','dblclick'].forEach(n=>document.addEventListener(n,e=>e.preventDefault(),{passive:false}));
+document.addEventListener('touchmove',e=>{if(e.touches.length>1&&e.cancelable)e.preventDefault()},{passive:false});
+/* sw.js stores every file on the phone, so the app opens with no connection and updates itself when there is one */
+if('serviceWorker' in navigator){
+ const sw=navigator.serviceWorker,had=!!sw.controller;let fresh=false;
+ const check=()=>sw.register('sw.js',{updateViaCache:'none'}).then(g=>g.update()).catch(()=>{});
+ const change=()=>{if(!fresh)return;if(ctx||starting||$('dlg').open)return setTimeout(change,1000);fresh=false;location.reload()};
+ sw.addEventListener('controllerchange',()=>{if(had){fresh=true;change()}});
+ check();document.addEventListener('visibilitychange',()=>{if(!document.hidden)check()});
+}
+}
+</script></body></html>
