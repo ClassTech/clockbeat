@@ -40,7 +40,7 @@ dialog,dialog *{touch-action:pan-x pan-y}dialog::backdrop{background:#000a}
 dialog h2{margin:0 0 8px;font-size:26px;line-height:1.1}dialog p{margin:0 0 12px}
 label{font-weight:600;display:block}input{font:600 24px/1 inherit;font-size:24px;width:100%;padding:10px;margin:4px 0 12px;border:1.5px solid #75809a;border-radius:10px;-webkit-user-select:text;user-select:text}
 .row{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px}dialog button{background:#e4e9f3}dialog .main{background:#16294d;color:#fff}
-#version{font-size:14px;margin:0}
+#version,#tech{font-size:14px;margin:0}
 .short #advice{min-height:0}.short #scale{max-height:calc(var(--h)*.24)}
 /* on its side: the reading on the left, everything else on the right */
 .wide #app{flex-direction:row}.wide #side{width:46%;padding-right:var(--r);padding-top:var(--t)}
@@ -67,11 +67,11 @@ label{font-weight:600;display:block}input{font:600 24px/1 inherit;font-size:24px
 <div class="row"><button data-v="3600">3600</button><button data-v="7200">7200</button><button data-v="18000">18000</button><button data-v="">Clear</button></div>
 <div class="row"><button id="ok" class="main">Done</button></div>
 <p>The seconds a day come from the phone's own clock, which can itself be a few seconds a day out. Let it listen for several minutes for the best figure.</p>
-<p>Sound is measured on this phone and never recorded or sent.</p><p id="version"></p></dialog>
+<p>Sound is measured on this phone and never recorded or sent.</p><p id="version"></p><p id="tech"></p></dialog>
 <script src="engine.js"></script>
 <script>
 {
-const VERSION='clockbeat-3';   /* same as in sw.js */
+const VERSION='clockbeat-4';   /* same as in sw.js */
 const $=i=>document.getElementById(i),field=$('field'),cv=$('trace');
 let ctx=null,stream=null,node=null,beat=null,timer=0,lock=null,early=Infinity,last=null,starting=false,steady=0;
 let target=0;try{target=+localStorage.getItem('clockbeat.rate')||0}catch(e){}
@@ -168,7 +168,13 @@ function draw(){
 $('go').onclick=()=>ctx?stop():start();
 $('left').addEventListener('pointerdown',()=>{if(beat&&ctx&&beat.markLeft((performance.now()/1000-early)*beat.fr))look()});
 $('left').addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();if(beat&&ctx&&beat.markLeft((performance.now()/1000-early)*beat.fr))look()}});
-$('rate').onclick=()=>{$('want').value=target||'';$('dlg').showModal();$('dlg').scrollTop=0;document.activeElement.blur()};
+/* what the phone is really giving the app, for tracking down a clock it cannot hear */
+function tech(){
+ if(!stream||!beat)return 'Press Listen, then open this again to see microphone details.';
+ const t=stream.getAudioTracks()[0].getSettings(),on=v=>v===undefined?'?':v?'on':'off',W=beat.look||{};
+ return `Microphone: ${t.sampleRate||'?'} / ${ctx.sampleRate} Hz, echo ${on(t.echoCancellation)}, noise ${on(t.noiseSuppression)}, gain ${on(t.autoGainControl)}. Range ${W.way}, pattern ${W.sure}, loudness ${W.level}.`;
+}
+$('rate').onclick=()=>{$('tech').textContent=tech();$('want').value=target||'';$('dlg').showModal();$('dlg').scrollTop=0;document.activeElement.blur()};
 document.querySelectorAll('[data-v]').forEach(b=>b.onclick=()=>$('want').value=b.dataset.v);
 $('ok').onclick=()=>{
  const v=parseFloat($('want').value.replace(',','.'));const n=v>=1750&&v<=22000?v:0;

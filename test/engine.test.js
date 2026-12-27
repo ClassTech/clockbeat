@@ -16,6 +16,8 @@ for (let i = 0; i < 10; i++) add('left marked', { bph: [3000, 3600, 5400, 7200, 
 // the same clocks fainter and fainter; at the last step some may go unheard, but none may be misread
 for (const type of ['bright', 'sharp', 'thump', 'wood']) for (const loud of [.015, .004, .002]) for (const [bph, split] of [[3600, .5], [3600, .56], [7200, .53], [9000, .47], [5000, .6]])
   add(loud > .002 ? 'muffled' : 'very faint', { type, loud, bph, split, echo: cases.length % 2, secs: 30, may: loud === .002 }, .012);
+// beats that vary by several milliseconds, as real ones do
+for (const type of ['bright', 'wood']) for (const loud of [.03, .008]) for (const [bph, split] of [[3600, .5], [6233, .479], [9000, .53]]) add('wandering', { type, loud, bph, split, wander: .004, secs: 28, echo: 1 }, .012);
 for (let i = 0; i < 60; i++) add('no clock 2', { type: 'none', bph: 7200, loud: 0, secs: 30, talk: [0, .03, 0, .006][i % 4], bangs: i % 3 === 1 ? 1.5 : 0, hum: i % 5 === 2 ? .01 : 0, echo: i % 2 }, null);
 const out = {}, bad = [];
 cases.forEach((c, i) => {

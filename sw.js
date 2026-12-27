@@ -1,5 +1,5 @@
 /* Stores the whole app on the device. Change VERSION here and in index.html whenever any file changes, or phones keep the old copy. */
-const VERSION = 'clockbeat-3';
+const VERSION = 'clockbeat-4';
 const FILES = ['./', 'engine.js', 'worklet.js', 'manifest.json', 'icons/icon-180.png', 'icons/icon-192.png', 'icons/icon-512.png'];
 /* Every file is asked for under an address unique to this version, so no server or browser can answer with an older copy.
    If the page that arrives is not this version, the install fails and the phone tries again later. */

@@ -99,7 +99,7 @@ var Clock = (function () {
       const ways = []; for (let i = 0; i < thin.length; i += 2) { const r2 = likeness(thin[i].q, thin[i + 1].q, Math.floor(M * .7)); ways.push(this.listen(thin[i], r2[0], M, target), this.listen(thin[i + 1], r2[1], M, target)); }
       /* stay with one way of listening unless another is clearly better */
       let w = 0; ways.forEach((x, i) => { if (x.sure * (i === this.way ? 1.25 : 1) > ways[w].sure * (w === this.way ? 1.25 : 1)) w = i; });
-      const W = ways[w], o = W.o, r = l => W.r[l] || 0, r0 = W.r0;
+      const W = ways[w], o = W.o, r = l => W.r[l] || 0, r0 = W.r0; this.look = { way: w, sure: Math.round(W.sure), level: Math.round(level) };
       const top1 = (a, b) => { let m = a; for (let l = a; l <= b; l++) if (r(l) > r(m)) m = l; return m; };
       if (W.sure < SURE || W.mean < MEAN) return this.lost(level);
       this.way = w;
@@ -111,13 +111,14 @@ var Clock = (function () {
         for (let m = 1; m * p < M * .6; m *= 2) { const c = m * p, w = Math.max(3, Math.round(m === 1 ? .01 * p : 4)), k = top1(Math.max(1, Math.round(c - w)), Math.round(c + w)); p = (k + peak(r(k - 1), r(k), r(k + 1))) / m; }
         return p; };
       /* a plain clock shows in the last few seconds; if a knock spoils those, or it is faint, use everything */
-      const x = { o, N, start, p: refine(P) * D, refine, target, level, clear: W.mean };
+      const x = { o, N, start, p: refine(P) * D, refine, target, level, clear: W.mean, sure: W.sure };
       return (W.mean >= .3 && this.measure(x, true)) || this.measure(x, false) || this.lost(level);
     }
 
     /* period known: find tick and tock within it and time them. Nothing returned means it did not hold together */
-    measure({ o, N, start, p, refine, target, level, clear }, plain) {
-      const fr = this.fr, span = q => Math.min(N, Math.max(5 * fr, 5 * q));
+    measure({ o, N, start, p, refine, target, level, clear, sure }, plain) {
+      const fr = this.fr, known = sure >= 35 && this.P > 0 && Math.abs(p / this.P - 1) < .01;   /* already hearing this clock: real ones wander, so ask less to keep a strong one */
+      const span = q => Math.min(N, Math.max(5 * fr, 5 * q));
       const fold = q => { const n = Math.round(q), F = new Float32Array(n), from = plain ? N - span(q) | 0 : N - Math.floor(N / q) * q | 0; for (let i = from; i < N; i++) F[mod(i, q) / q * n | 0] += o[i]; return F; };
       const smooth = (F, w) => { const n = F.length, S = new Float32Array(n); let v = 0; for (let i = -w; i <= w; i++) v += F[mod(i, n)]; for (let i = 0; i < n; i++) { S[i] = v; v += F[(i + w + 1) % n] - F[mod(i - w, n)]; } return S; };
       const two = q => { const F = fold(q), S = smooth(F, Math.round(.006 * fr)), n = S.length, base = median(S); let a = 0, b = -1;
@@ -153,7 +154,7 @@ var Clock = (function () {
         let sum = 0, n = 0; for (let z = Math.floor(from / p) * p; z < N; z += p) { if (z - pre - 9 < from || z + p + post + 9 > N) continue;
           const c = others.map(y => g(Math.round(z + y))); for (const y of [a, b]) { const v = g(Math.round(z + y)); let w = 0; for (const u of c) w += v > u ? 1 : v === u ? .5 : 0; sum += w / c.length; n++; } }
         return n ? { rank: sum / n, n } : { rank: 0, n: 1 }; };
-      const st = stands(from), direct = st.rank >= (plain ? .85 : DIRECT);
+      const st = stands(from), direct = st.rank >= (known ? .75 : plain ? .85 : DIRECT);
       const ms = median(hits.map(h => h.s)), ok = hits.filter(h => h.s > .3 * ms), S2 = [], per = [];
       for (let i = 0; i < ok.length; i++) for (let j = i + 1, near = false; j < Math.min(ok.length, i + 4); j++) {
         const u = ok[i], w = ok[j];
@@ -163,7 +164,7 @@ var Clock = (function () {
       if (!direct) return faint();
       if (S2.length < 4 || per.length < 2) return faint();
       const recent = S2.slice(-10), split = median(recent), wob = median(recent.map(x => Math.abs(x - split))) * p / fr * 1000;
-      if (wob > (plain ? Math.min(20, .015 * p / fr * 1000) : Math.min(6, .005 * p / fr * 1000))) return faint();
+      if (wob > (plain || known ? Math.min(20, .015 * p / fr * 1000) : Math.min(6, .005 * p / fr * 1000))) return faint();
       /* believe a period only when looks in a row agree; a different one starts the record again */
       const agrees = this.agree(p, .01, plain ? 0 : 2);
       if (!agrees) { this.beats = []; if (this.P && Math.abs(p / this.P - 1) > .03) { this.P = 0; this.refA = null; this.left = null; } return { state: 'listening', level }; }
@@ -180,7 +181,7 @@ var Clock = (function () {
     /* Ticks too faint to time one by one: add up many cycles so the noise averages out. The older and the newer half of the
        sound must each show both ticks, in the same places, or it is not believed. */
     faint(o, N, start, p, a, b, T, pre, level, clear) {
-      const fr = this.fr; if (N < 10 * fr || N < 8 * p) return null;
+      const fr = this.fr, same = this.P > 0 && Math.abs(p / this.P - 1) < .01; if (N < 10 * fr || N < 8 * p) return null;
       const n = Math.round(p), reach = Math.round(Math.min(.03 * fr, .05 * p)), got = [];
       for (let h = 0; h < 2; h++) {
         const F = new Float32Array(n), S = new Float32Array(n), whole = Math.floor(N / 2 / p) * p, from = h ? N - whole : 0, to = from + whole;
@@ -192,7 +193,7 @@ var Clock = (function () {
         got.push([near(a), near(b)]);
       }
       const sp = got.map(g => mod(g[1].at - g[0].at, p) / p), weak = Math.min(...got.map(g => Math.min(g[0].sure, g[1].sure)));
-      if (weak < WEAK || got.some(g => g[0].edge || g[1].edge) || Math.abs(sp[0] - sp[1]) > .008) return null;
+      if (weak < WEAK || got.some(g => g[0].edge || g[1].edge) || Math.abs(sp[0] - sp[1]) > (same && weak >= 7 ? .02 : .008)) return null;
       const agrees = this.agree(p, .003, 2); this.beats = [];
       if (!agrees) { if (this.P && Math.abs(p / this.P - 1) > .03) { this.P = 0; this.refA = null; this.left = null; } return { state: 'listening', level }; }
       const split = (sp[0] + sp[1]) / 2, A = got[1][0].at; this.refA = start + A + Math.floor((N - A) / p) * p; this.miss = 0; this.P = p;
