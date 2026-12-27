@@ -71,7 +71,7 @@ label{font-weight:600;display:block}input{font:600 24px/1 inherit;font-size:24px
 <script src="engine.js"></script>
 <script>
 {
-const VERSION='clockbeat-2';   /* same as in sw.js */
+const VERSION='clockbeat-3';   /* same as in sw.js */
 const $=i=>document.getElementById(i),field=$('field'),cv=$('trace');
 let ctx=null,stream=null,node=null,beat=null,timer=0,lock=null,early=Infinity,last=null,starting=false,steady=0;
 let target=0;try{target=+localStorage.getItem('clockbeat.rate')||0}catch(e){}
@@ -128,7 +128,7 @@ async function start(){
    const m=Math.max(...e.data);$('meter').firstElementChild.style.transform=`scaleX(${Math.max(0,Math.min(1,(Math.log10(m+1e-7)+5)/4.500))})`;
   };
   stream.getAudioTracks()[0].onended=()=>stop('The microphone was taken by something else. Press Listen to go on.');
-  timer=setInterval(look,400);$('go').textContent='Stop';show('','Listening','Finding the beat. This takes a few seconds.');
+  timer=setInterval(look,500);$('go').textContent='Stop';show('','Listening','Finding the beat. This takes a few seconds.');
   if(navigator.wakeLock)navigator.wakeLock.request('screen').then(w=>{if(ctx)lock=w;else w.release()}).catch(()=>{});
  }catch(e){
   stop(e.name==='NotAllowedError'?'The microphone is blocked. Allow it for this app in the iPhone\'s Settings, or close the app, reopen it and press Allow.':e.name==='NotFoundError'?'No microphone was found.':e.name==='Old'?'This phone\'s software is too old for this app.':'The microphone could not be started. Press Listen to try again.');
@@ -145,11 +145,11 @@ function look(){
  if(r.state!=='locked'){
   steady++;if(last&&steady<5)return;   /* ride over a cough or a knock */
   blank();draw();
-  return show('','Listening',beat.count<beat.fr*8?'Finding the beat. This takes a few seconds.':r.level<4?'Too quiet to hear a beat. Press the phone against the case, microphone end closest.':'No steady beat yet. Try another spot on the case, a quieter room, or enter the expected rate.');
+  return show('','Listening',beat.count<beat.fr*8?'Finding the beat. This takes a few seconds.':beat.count<beat.fr*26?'Listening harder. A faint clock can take 25 seconds. Keep the phone still.':r.level<4?'Too quiet to hear a beat. Press the phone against the case, microphone end closest.':'No steady beat yet. Try another spot on the case, a quieter room, or enter the expected rate.');
  }
  steady=0;last=r;const known=r.leftShare!==undefined,s=known?r.leftShare:r.split,off=Math.abs(s-.5)*100,pct=x=>(x*100).toFixed(1);
  const long=s>.5?'left':'right',word=off<=1?'In beat':off<=3?'Slightly out':'Out of beat';
- show(off<=1?'good':off<=3?'near':'bad',word,off<=1?'Tick and tock are evenly spaced.':known?`The swing to the ${long} takes longer. Raise the ${long} side of the case a little, or bend the crutch slightly to the ${long}.`:'To learn which side is long, press Far left now at the moment the pendulum is farthest left.');
+ show(off<=1?'good':off<=3?'near':'bad',word,(r.faint?'Faint: averaged over 24 seconds. ':'')+(off<=1?'Tick and tock are evenly spaced.':known?`The swing to the ${long} takes longer. Raise the ${long} side of the case a little, or bend the crutch slightly to the ${long}.`:'To learn which side is long, press Far left now at the moment the pendulum is farthest left.'));
  $('split').textContent=(known?`${pct(s)} left, ${pct(1-s)} right`:`${pct(s)} / ${pct(1-s)}`);
  $('l').textContent=known?'left':'tick';$('r').textContent=known?'right':'tock';
  $('needle').style.transform=`rotate(${Math.max(-10,Math.min(10,(s-.5)*100))*5}deg)`;

@@ -6,7 +6,7 @@ Listens to a mechanical clock through a phone's microphone and shows whether it 
 - `worklet.js`: feeds microphone sound to the engine on the audio thread
 - `index.html`: the display
 - `sw.js`, `manifest.json`, `icons/`: offline use; bump `VERSION` in both `sw.js` and `index.html` with every change
-- `test/run.sh`: simulated clocks with known errors, about 25 seconds
+- `test/run.sh`: simulated clocks with known errors, about 30 seconds
 
 "In beat" means tick and tock split the full swing no worse than 51 / 49; "slightly out" is up to 53 / 47.
 
